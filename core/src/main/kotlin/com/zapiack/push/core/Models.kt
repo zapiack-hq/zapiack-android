@@ -16,11 +16,14 @@ data class PushBlock(
     val screens: Boolean? = null,
     val actions: List<Action> = emptyList(),
     val style: Style? = null,
+    /** For things that cannot wait: shown on a channel that drops down from the top. */
+    val urgent: Boolean = false,
 ) {
     /** How the notification looks. Every part is checked here, so what reaches the drawing code is always safe to use. */
     data class Style(val color: String? = null, val thumbnail: String? = null, val shine: Boolean = false)
 
-    data class Action(val id: String, val title: String, val event: String? = null, val link: String? = null)
+    /** `fill` and `textColor` colour a button drawn in a laid-out design; both are checked to be #RRGGBB. */
+    data class Action(val id: String, val title: String, val event: String? = null, val link: String? = null, val fill: String? = null, val textColor: String? = null, val icon: String? = null, val round: Boolean = false, val iconUrl: String? = null, val raised: Boolean = false)
 
     companion object {
         /** Reads the block from a push's data, or returns null when the push is not from Zapiack. */
@@ -38,7 +41,9 @@ data class PushBlock(
                         val id = a.optString("id")
                         val title = a.optString("title")
                         if (id.isEmpty() || title.isEmpty()) return@mapNotNull null
-                        Action(id, title, a.optStringOrNull("event"), a.optStringOrNull("link"))
+                        val look = a.optJSONObject("s")
+                        val colour = { key: String -> look?.optStringOrNull(key)?.takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } }
+                        Action(id, title, a.optStringOrNull("event"), a.optStringOrNull("link"), colour("f"), colour("c"), look?.optStringOrNull("i"), look?.optStringOrNull("r") == "circle", look?.optStringOrNull("u")?.takeIf { it.startsWith("https://") }, look?.optInt("z", 0) == 1)
                     }
                 }.getOrNull()
             } ?: emptyList()
@@ -63,6 +68,7 @@ data class PushBlock(
                 screens = tracking?.takeIf { it.has("s") }?.optBoolean("s"),
                 actions = actions,
                 style = style,
+                urgent = data["zapiack_p"] == "urgent",
             )
         }
     }

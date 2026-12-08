@@ -4,12 +4,19 @@ import android.app.PendingIntent
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.Typeface
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StyleSpan
+import android.text.style.TypefaceSpan
+import android.view.Gravity
 import android.os.Build
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import com.zapiack.push.core.LayoutTree
+import com.zapiack.push.core.Look
 import com.zapiack.push.core.Live
 import com.zapiack.push.core.PushBlock
 
@@ -33,6 +40,10 @@ internal object LayoutNotification {
         val body: String?,
         val live: List<Live>,
         val actions: List<PushBlock.Action>,
+        val texts: List<String>,
+        /** Buttons' own icons, already fetched, by button number. */
+        val icons: Map<Int, Bitmap>,
+        val looks: Map<String, Look>,
         val thumbnail: Bitmap?,
         val picture: Bitmap?,
         val background: String?,
@@ -114,29 +125,26 @@ internal object LayoutNotification {
     private fun element(context: Context, e: LayoutTree.Child.Element, c: Content, ink: Int?, now: Long, endsAt: Long?, finished: Boolean): RemoteViews? {
         val pkg = context.packageName
         val inner: RemoteViews = when {
-            e.ref == "t" -> RemoteViews(pkg, R.layout.zapiack_el_title).apply {
-                setTextViewText(R.id.zapiack_text, c.title)
-                ink?.let { setTextColor(R.id.zapiack_text, it) }
-            }
-            e.ref == "b" -> RemoteViews(pkg, R.layout.zapiack_el_text).apply {
-                setTextViewText(R.id.zapiack_text, c.body ?: "")
-                ink?.let { setTextColor(R.id.zapiack_text, (it and 0x00FFFFFF) or (0xCC shl 24)) }
+            e.ref == "t" -> RemoteViews(pkg, R.layout.zapiack_el_title).apply { write(this, c.title, c.looks["t"], ink) }
+            // The body of a push also carries the extra lines, for places that cannot draw a layout; here each has its own place.
+            e.ref == "b" -> RemoteViews(pkg, R.layout.zapiack_el_text).apply { write(this, ownBody(c), c.looks["b"], ink?.let { soft(it) }) }
+            e.ref.startsWith("x") -> {
+                val line = c.texts.getOrNull(e.ref.drop(1).toIntOrNull() ?: return null) ?: return null
+                RemoteViews(pkg, R.layout.zapiack_el_text).apply { write(this, line, c.looks[e.ref], ink?.let { soft(it) }) }
             }
             e.ref == "i" || e.ref == "p" -> {
                 val bitmap = (if (e.ref == "i") c.thumbnail else c.picture) ?: return null
-                RemoteViews(pkg, R.layout.zapiack_el_image).apply { setImageViewBitmap(R.id.zapiack_image, bitmap) }
+                val look = c.looks[e.ref]?.shape
+                RemoteViews(pkg, R.layout.zapiack_el_image).apply {
+                    setImageViewBitmap(R.id.zapiack_image, if (look == null || look == "square") bitmap else Pictures.shaped(bitmap, look == "circle"))
+                    // A circle must be shown whole, not cropped to the cell again.
+                    if (look == "circle") setInt(R.id.zapiack_image, "setBackgroundColor", Color.TRANSPARENT)
+                }
             }
             e.ref.startsWith("a") -> {
                 val index = e.ref.drop(1).toIntOrNull() ?: return null
                 val action = c.actions.getOrNull(index) ?: return null
-                RemoteViews(pkg, R.layout.zapiack_el_button).apply {
-                    setTextViewText(R.id.zapiack_button, action.title)
-                    val primary = index == 0
-                    val fill = if (primary) (ink ?: Color.parseColor("#111113")) else Color.argb(36, 127, 127, 127)
-                    LiveNotification.tint(this, R.id.zapiack_button, fill)
-                    setTextColor(R.id.zapiack_button, if (primary) (if (ink == Color.WHITE) Color.parseColor("#111113") else Color.WHITE) else (ink ?: Color.parseColor("#111113")))
-                    setOnClickPendingIntent(R.id.zapiack_button, c.actionIntent(index))
-                }
+                button(context, action, index, c, ink)
             }
             e.ref.startsWith("l") -> {
                 val live = c.live.getOrNull(e.ref.drop(1).toIntOrNull() ?: return null) ?: return null
@@ -164,5 +172,63 @@ internal object LayoutNotification {
         box.addView(R.id.zapiack_box, inner)
         if (Build.VERSION.SDK_INT >= 31) box.setViewLayoutHeight(R.id.zapiack_box, (e.rows * LayoutTree.ROW_DP).toFloat(), TypedValue.COMPLEX_UNIT_DIP)
         return box
+    }
+
+    private fun soft(color: Int) = (color and 0x00FFFFFF) or (0xCC shl 24)
+
+    private fun ownBody(c: Content): String {
+        var body = c.body ?: ""
+        for (line in c.texts.asReversed()) body = body.removeSuffix(line).removeSuffix("\n")
+        return body
+    }
+
+    /** Puts writing in a text view with the design's size, colour, weight and alignment, where it gave them. */
+    private fun write(v: RemoteViews, text: String, look: Look?, fallback: Int?) {
+        val styled = SpannableString(text)
+        val span: Any? = when (look?.weight) {
+            "bold" -> StyleSpan(Typeface.BOLD)
+            "medium" -> TypefaceSpan("sans-serif-medium")
+            "regular" -> TypefaceSpan("sans-serif")
+            else -> null
+        }
+        span?.let { styled.setSpan(it, 0, styled.length, Spanned.SPAN_INCLUSIVE_INCLUSIVE) }
+        v.setTextViewText(R.id.zapiack_text, styled)
+        (look?.color?.let { Color.parseColor(it) } ?: fallback)?.let { v.setTextColor(R.id.zapiack_text, it) }
+        look?.size?.let { v.setTextViewTextSize(R.id.zapiack_text, TypedValue.COMPLEX_UNIT_SP, it.toFloat()) }
+        look?.align?.let { v.setInt(R.id.zapiack_text, "setGravity", if (it == "center") Gravity.CENTER_HORIZONTAL else Gravity.END) }
+    }
+
+    private fun button(context: Context, action: PushBlock.Action, index: Int, c: Content, ink: Int?): RemoteViews {
+        val primary = index == 0
+        // The design's own colours, where it gave them.
+        val chosenFill = action.fill?.let { Color.parseColor(it) }
+        val fill = chosenFill ?: if (primary) (ink ?: Color.parseColor("#111113")) else Color.argb(36, 127, 127, 127)
+        val text = action.textColor?.let { Color.parseColor(it) }
+            ?: chosenFill?.let { if (StyledNotification.isLight(it)) Color.parseColor("#111827") else Color.WHITE }
+            ?: if (primary) (if (ink == Color.WHITE) Color.parseColor("#111113") else Color.WHITE) else (ink ?: Color.parseColor("#111113"))
+        val icon = action.icon?.let { Pictures.ICONS[it] }
+
+        // Their own picture is shown as it is; a built-in icon takes the button's text colour. If their picture could not be
+        // fetched, a built-in one named beside it still shows.
+        val art = c.icons[index] ?: icon?.let { Pictures.icon(context, it, text) }
+        val v: RemoteViews
+        if (action.round && art != null) {
+            v = RemoteViews(context.packageName, R.layout.zapiack_el_round_button)
+            v.setImageViewBitmap(R.id.zapiack_button, Pictures.round(art, fill, action.raised))
+            v.setContentDescription(R.id.zapiack_button, action.title)
+        } else if (art != null) {
+            v = RemoteViews(context.packageName, R.layout.zapiack_el_icon_button)
+            LiveNotification.tint(v, R.id.zapiack_button, fill)
+            v.setImageViewBitmap(R.id.zapiack_button_icon, art)
+            v.setTextViewText(R.id.zapiack_button_label, action.title)
+            v.setTextColor(R.id.zapiack_button_label, text)
+        } else {
+            v = RemoteViews(context.packageName, R.layout.zapiack_el_button)
+            v.setTextViewText(R.id.zapiack_button, action.title)
+            LiveNotification.tint(v, R.id.zapiack_button, fill)
+            v.setTextColor(R.id.zapiack_button, text)
+        }
+        v.setOnClickPendingIntent(R.id.zapiack_button, c.actionIntent(index))
+        return v
     }
 }

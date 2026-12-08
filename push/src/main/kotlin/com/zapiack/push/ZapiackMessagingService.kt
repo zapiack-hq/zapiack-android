@@ -12,6 +12,7 @@ import androidx.core.app.NotificationManagerCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.zapiack.push.core.LayoutTree
+import com.zapiack.push.core.Look
 import com.zapiack.push.core.Live
 import com.zapiack.push.core.Processing
 import com.zapiack.push.core.PushBlock
@@ -38,6 +39,8 @@ open class ZapiackMessagingService : FirebaseMessagingService() {
 
     companion object {
         private const val CHANNEL_ID = "zapiack_default"
+        /** A channel's importance cannot be raised once made, so what must drop down has a channel of its own. */
+        private const val URGENT_CHANNEL_ID = "zapiack_urgent"
 
         /** Returns true when the message was a Zapiack push and has been dealt with. */
         @JvmStatic
@@ -69,16 +72,22 @@ open class ZapiackMessagingService : FirebaseMessagingService() {
 
         private fun show(context: Context, block: PushBlock, title: String, body: String?, data: Map<String, String>, ended: Boolean = false) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL_ID) == null) {
-                manager.createNotificationChannel(NotificationChannel(CHANNEL_ID, "Notifications", NotificationManager.IMPORTANCE_DEFAULT))
+            val channel = if (block.urgent) URGENT_CHANNEL_ID else CHANNEL_ID
+            if (Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(channel) == null) {
+                val name = if (block.urgent) "Urgent notifications" else "Notifications"
+                val importance = if (block.urgent) NotificationManager.IMPORTANCE_HIGH else NotificationManager.IMPORTANCE_DEFAULT
+                manager.createNotificationChannel(NotificationChannel(channel, name, importance))
             }
 
             val launch = context.packageManager.getLaunchIntentForPackage(context.packageName) ?: return
-            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+            val builder = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(context.applicationInfo.icon.takeIf { it != 0 } ?: android.R.drawable.ic_dialog_info)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setAutoCancel(true)
+                // Before Android 8 there are no channels, and the priority says whether it drops down.
+                .setPriority(if (block.urgent) NotificationCompat.PRIORITY_HIGH else NotificationCompat.PRIORITY_DEFAULT)
+                .apply { if (block.urgent) setDefaults(NotificationCompat.DEFAULT_ALL) }
                 .setContentIntent(pending(context, launch, block, null, block.deliveryId.hashCode()))
 
             // A grid layout draws its buttons where they were placed, and they work when tapped; the system's row would repeat them.
@@ -101,7 +110,10 @@ open class ZapiackMessagingService : FirebaseMessagingService() {
                     title = title,
                     body = body,
                     live = live,
-                    actions = block.actions.take(3),
+                    actions = block.actions.take(6),
+                    texts = Look.texts(data),
+                    icons = block.actions.take(6).mapIndexedNotNull { i, a -> a.iconUrl?.let { url -> download(url)?.let { i to StyledNotification.shrink(it) } } }.toMap(),
+                    looks = Look.fromData(data),
                     thumbnail = thumbnail,
                     picture = picture,
                     background = style?.color,

@@ -8,7 +8,7 @@ Kotlin library. Android 5.0 (API 21) and later. Works from Kotlin and Java.
 
 ```kotlin
 dependencies {
-    implementation("com.zapiack:zapiack-android:0.2.0")
+    implementation("com.zapiack:zapiack-android:0.3.0")
 }
 ```
 
@@ -125,6 +125,8 @@ Everything runs on one background thread, so messages go out in order. Callbacks
 - The project can refuse a client for good (Realtime switched off, or the connection was removed in the dashboard). Then `connect` fails with code 403 and it does not retry.
 
 ## Voice and video calls
+
+> **Pilot beta.** Voice & Video is in pilot beta, so your account needs access first: request it in the Zapiack dashboard under **Voice & Video**. Until you are approved, creating a room, starting a call or minting a token fails with HTTP 403 and the error code `calls_pilot_access_required`.
 
 One-to-one and group calls: microphone, camera (front and back), screen sharing, mute, speaker, and recovery when the phone changes network. The call protocol client is written for this SDK, so there is no mediasoup library behind it; the engine is Google's libwebrtc (`io.github.webrtc-sdk:android`), which comes with this library.
 
