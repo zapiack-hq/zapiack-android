@@ -4,7 +4,7 @@ plugins {
 }
 
 group = "com.zapiack"
-version = "0.3.0"
+version = "0.3.1"
 
 // Built with JDK 17 but for Java 11 bytecode: it runs on older JVMs and Android toolchains, and Java 17's `sealed` marker in a class file
 // is not understood by the Javadoc generator the Maven Central upload needs.

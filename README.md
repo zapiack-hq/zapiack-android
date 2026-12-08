@@ -8,7 +8,7 @@ Kotlin library. Android 5.0 (API 21) and later. Works from Kotlin and Java.
 
 ```kotlin
 dependencies {
-    implementation("com.zapiack:zapiack-android:0.3.0")
+    implementation("com.zapiack:zapiack-android:0.3.1")
 }
 ```
 

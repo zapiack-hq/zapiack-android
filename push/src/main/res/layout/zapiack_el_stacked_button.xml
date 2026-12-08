@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A button too narrow for icon and label side by side. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/zapiack_button" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:orientation="vertical" android:paddingStart="4dp" android:paddingEnd="4dp" android:background="@drawable/zapiack_pill">
+    <ImageView android:id="@+id/zapiack_button_icon" android:layout_width="16dp" android:layout_height="16dp" android:importantForAccessibility="no" />
+    <TextView android:id="@+id/zapiack_button_label" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="11sp" android:textStyle="bold" />
+</LinearLayout>

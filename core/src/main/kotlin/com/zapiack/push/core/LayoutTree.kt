@@ -26,7 +26,7 @@ sealed class LayoutTree {
         const val DATA_KEY = "zp_layout"
         /** How tall one grid row is, in dp. */
         const val ROW_DP = 8
-        private val REF = Regex("^(t|b|i|p|l\\d{1,2}|a\\d)$")
+        private val REF = Regex("^(t|b|i|p|x\\d{1,2}|l\\d{1,2}|a\\d)$")
 
         /** Reads the tree from a push's data, or null when there is none or it cannot be read. */
         fun fromData(data: Map<String, String?>): Node? = data[DATA_KEY]?.let { raw -> runCatching { node(JSONObject(raw), 0) }.getOrNull() }

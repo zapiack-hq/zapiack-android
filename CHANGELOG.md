@@ -2,6 +2,11 @@
 
 All notable changes to Zapiack for Android are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## 0.3.1
+
+- Fixed: extra lines of writing in a laid-out design were not shown at all.
+- Laid-out notifications now fit the phone: writing is never cut through the middle, button labels adapt to their width, a design too tall to collapse shows a compact card (picture, title, one line, two buttons) until opened, and very tall designs scale down.
+
 ## 0.3.0
 
 - Urgent pushes drop down from the top, on their own "Urgent notifications" channel.
