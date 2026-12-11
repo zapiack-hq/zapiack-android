@@ -12,6 +12,7 @@ import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
 import android.view.Gravity
 import android.os.Build
+import android.os.SystemClock
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
@@ -33,8 +34,6 @@ internal object LayoutNotification {
         R.layout.zapiack_cell_w13, R.layout.zapiack_cell_w14, R.layout.zapiack_cell_w15, R.layout.zapiack_cell_w16, R.layout.zapiack_cell_w17, R.layout.zapiack_cell_w18,
         R.layout.zapiack_cell_w19, R.layout.zapiack_cell_w20, R.layout.zapiack_cell_w21, R.layout.zapiack_cell_w22, R.layout.zapiack_cell_w23, R.layout.zapiack_cell_w24,
     )
-    /** A collapsed notification has room for about this many grid rows; a taller design shows a compact view until opened. */
-    private const val COLLAPSED_ROWS = 6
     /** The tallest an opened notification may be. A taller design is scaled to fit rather than cut off. */
     private const val MAX_HEIGHT_DP = 240f
     /** What Android keeps for itself at the sides of an opened notification: margins and the app icon's column. */
@@ -68,7 +67,9 @@ internal object LayoutNotification {
         val finished = content.ended || (endsAt != null && endsAt <= now)
 
         val big = root(context, tree, content, now, endsAt, finished)
-        val small = if (LayoutTree.rows(tree) <= COLLAPSED_ROWS) big else compact(context, content)
+        // The designed card is for the opened notification only. Collapsed and dropping down, Android cuts off anything taller
+        // than a line or two, and how tall that is differs between phones, so those show a row that is sure to fit.
+        val small = compact(context, content, now, endsAt, finished)
         builder
             .setStyle(NotificationCompat.DecoratedCustomViewStyle())
             .setCustomContentView(small)
@@ -99,19 +100,17 @@ internal object LayoutNotification {
     /** The room an element has: its width on this screen, and how much the design had to shrink to fit its height. */
     private data class Fit(val width: Float, val scale: Float)
 
-    /** Picture, title, one line and the first two buttons, in the design's colours. */
-    private fun compact(context: Context, c: Content): RemoteViews {
-        val v = RemoteViews(context.packageName, R.layout.zapiack_layout_root)
+    /** Picture, title, one line, a running timer and the first two buttons, in the design's colours. */
+    private fun compact(context: Context, c: Content, now: Long, endsAt: Long?, finished: Boolean): RemoteViews {
+        val row = RemoteViews(context.packageName, R.layout.zapiack_compact)
         val bg = c.background?.let { runCatching { Color.parseColor(it) }.getOrNull() }
         if (bg != null) {
-            v.setViewVisibility(R.id.zapiack_live_bg, View.VISIBLE)
-            v.setInt(R.id.zapiack_live_bg, "setColorFilter", bg)
+            row.setViewVisibility(R.id.zapiack_live_bg, View.VISIBLE)
+            row.setInt(R.id.zapiack_live_bg, "setColorFilter", bg)
         }
         val ink = bg?.let { if (StyledNotification.isLight(it)) Color.parseColor("#111827") else Color.WHITE }
-        val row = RemoteViews(context.packageName, R.layout.zapiack_compact)
-        // On a narrow phone, or with large text, the words and the buttons need the room more than the picture does.
-        val config = context.resources.configuration
-        val roomy = (config.screenWidthDp - SYSTEM_WIDTH_DP) / config.fontScale >= 220
+        // On a narrow phone the words and the buttons need the room more than the picture does.
+        val roomy = context.resources.configuration.screenWidthDp - SYSTEM_WIDTH_DP >= 220
         c.thumbnail?.takeIf { roomy }?.let {
             val shape = c.looks["i"]?.shape
             row.setImageViewBitmap(R.id.zapiack_compact_image, if (shape == "square") it else Pictures.shaped(it, shape == "circle"))
@@ -123,6 +122,13 @@ internal object LayoutNotification {
         val line = own.ifBlank { c.texts.firstOrNull().orEmpty() }
         if (line.isBlank()) row.setViewVisibility(R.id.zapiack_compact_line, View.GONE) else row.setTextViewText(R.id.zapiack_compact_line, line)
         (c.looks[if (own.isBlank()) "x0" else "b"]?.color?.let { Color.parseColor(it) } ?: ink?.let { soft(it) })?.let { row.setTextColor(R.id.zapiack_compact_line, it) }
+
+        if (endsAt != null && !finished && Build.VERSION.SDK_INT >= 24) {
+            row.setChronometer(R.id.zapiack_compact_timer, SystemClock.elapsedRealtime() + (endsAt - now), null, true)
+            row.setChronometerCountDown(R.id.zapiack_compact_timer, true)
+            row.setViewVisibility(R.id.zapiack_compact_timer, View.VISIBLE)
+            ink?.let { row.setTextColor(R.id.zapiack_compact_timer, it) }
+        }
 
         // Only buttons with an icon: a label would not fit beside the writing. All of them show once the notification is opened.
         val slots = intArrayOf(R.id.zapiack_compact_a0, R.id.zapiack_compact_a1)
@@ -136,11 +142,7 @@ internal object LayoutNotification {
             row.setOnClickPendingIntent(slots[slot], c.actionIntent(index))
             slot++
         }
-        v.addView(R.id.zapiack_tree, row)
-        // Less padding than the full card, so everything stays inside the height a collapsed notification gets.
-        val px = (4 * context.resources.displayMetrics.density).toInt()
-        v.setViewPadding(R.id.zapiack_tree, px * 2, px, px * 2, px)
-        return v
+        return row
     }
 
     private fun node(context: Context, n: LayoutTree.Node, c: Content, ink: Int?, now: Long, endsAt: Long?, finished: Boolean, fit: Fit): RemoteViews {

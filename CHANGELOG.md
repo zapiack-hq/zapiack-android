@@ -2,6 +2,10 @@
 
 All notable changes to Zapiack for Android are listed here. Versions follow [semantic versioning](https://semver.org).
 
+## 0.3.2
+
+- Fixed: a laid-out notification was cut off while collapsed. Collapsed and drop-down now show a short row (picture, title, one line, a running timer and two buttons) that fits; the designed card shows when it is opened.
+
 ## 0.3.1
 
 - Fixed: extra lines of writing in a laid-out design were not shown at all.

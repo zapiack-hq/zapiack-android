@@ -1,11 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The collapsed and drop-down view of a design too tall for them: it fits 48dp on any width. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
-    <ImageView android:id="@+id/zapiack_compact_image" android:layout_width="40dp" android:layout_height="40dp" android:layout_marginEnd="8dp" android:scaleType="centerCrop" android:visibility="gone" android:importantForAccessibility="no" />
-    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-        <TextView android:id="@+id/zapiack_compact_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="15sp" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
-        <TextView android:id="@+id/zapiack_compact_line" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textSize="13sp" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+<!-- The collapsed and drop-down view. Android gives these very little height (under 40dp on a Pixel), and cuts off whatever
+     does not fit, so everything here is sized in dp and nothing may be taller than 36dp. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="36dp">
+    <ImageView android:id="@+id/zapiack_live_bg" android:layout_width="match_parent" android:layout_height="match_parent" android:src="@drawable/zapiack_box" android:scaleType="fitXY" android:importantForAccessibility="no" android:visibility="gone" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center_vertical" android:orientation="horizontal" android:paddingStart="6dp" android:paddingEnd="6dp">
+        <ImageView android:id="@+id/zapiack_compact_image" android:layout_width="30dp" android:layout_height="30dp" android:layout_marginEnd="8dp" android:scaleType="centerCrop" android:visibility="gone" android:importantForAccessibility="no" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+            <TextView android:id="@+id/zapiack_compact_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:textSize="14dp" android:textStyle="bold" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" />
+            <TextView android:id="@+id/zapiack_compact_line" android:layout_width="match_parent" android:layout_height="wrap_content" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:textSize="12dp" android:textAppearance="@android:style/TextAppearance.Material.Notification" />
+        </LinearLayout>
+        <Chronometer android:id="@+id/zapiack_compact_timer" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="8dp" android:includeFontPadding="false" android:textSize="15dp" android:textStyle="bold" android:textAppearance="@android:style/TextAppearance.Material.Notification.Title" android:visibility="gone" />
+        <ImageView android:id="@+id/zapiack_compact_a0" android:layout_width="30dp" android:layout_height="30dp" android:layout_marginStart="8dp" android:visibility="gone" />
+        <ImageView android:id="@+id/zapiack_compact_a1" android:layout_width="30dp" android:layout_height="30dp" android:layout_marginStart="8dp" android:visibility="gone" />
     </LinearLayout>
-    <ImageView android:id="@+id/zapiack_compact_a0" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginStart="8dp" android:visibility="gone" />
-    <ImageView android:id="@+id/zapiack_compact_a1" android:layout_width="36dp" android:layout_height="36dp" android:layout_marginStart="8dp" android:visibility="gone" />
-</LinearLayout>
+</FrameLayout>
